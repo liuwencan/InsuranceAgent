@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,5 +30,34 @@ class ProductRepository:
             select(Product)
             .where(*conditions)
             .order_by(Product.id.asc())
+        )
+        return products.all()
+
+
+    async def find_limited_by_category(
+            self,
+            category: str,
+            premium_min: Decimal | None,
+            limit: int,
+    ) -> list[Product]:
+        # 构造Where表达式 -> WHERE status = 'active' AND category = '医疗'
+        conditions = [
+            Product.status == "active",
+            Product.category == category,
+        ]
+
+        # 如果最小值不为空
+        if premium_min is not None:
+            # WHERE status = 'active' AND category = '医疗' AND min_premium < x.xx
+            conditions.append(Product.min_premium < premium_min)
+
+        products = await self.session.scalars(
+            select(Product)
+            .where(*conditions)
+            .order_by(
+                Product.min_premium.asc().nullslast(),
+                Product.id.asc(),
+            )
+            .limit(limit)
         )
         return products.all()
