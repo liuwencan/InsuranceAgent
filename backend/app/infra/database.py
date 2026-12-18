@@ -37,6 +37,7 @@ AsyncSessionFactory = async_sessionmaker(
 async def get_session() -> AsyncGenerator[AsyncSession, None]:
     """ 为每个 FastAPI 请求创建独立的 AsyncSession，适用于依赖注入。"""
     async with AsyncSessionFactory() as session:
+        # yield后面可以跟一个值, 执行到这里代表暂停执行, 把session返回出去
         yield session
 
 # 5. 释放数据库连接池
