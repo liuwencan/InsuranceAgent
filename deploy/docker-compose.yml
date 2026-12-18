@@ -40,40 +40,18 @@ services:
     networks:
       - insurance-net
 
-  minio:
-    image: minio/minio:RELEASE.2024-04-18T19-09-19Z
-    container_name: hm-minio
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin2026}
-    command: minio server /minio_data --console-address ":9001"
-    ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
-    volumes:
-      - minio_data:/minio_data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-    restart: unless-stopped
-    networks:
-      - insurance-net
-
   milvus:
     image: milvusdb/milvus:v3.0.0
     container_name: hm-milvus
     depends_on:
       etcd:
         condition: service_healthy
-      minio:
-        condition: service_healthy
     environment:
       ETCD_ENDPOINTS: etcd:2379
-      MINIO_ADDRESS: minio:9000
-      MINIO_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin2026}
+      MINIO_ADDRESS: ${MINIO_ADDRESS:?Set MINIO_ADDRESS to your external MinIO host and port}
+      MINIO_ACCESS_KEY_ID: ${MINIO_ACCESS_KEY_ID:?Set MINIO_ACCESS_KEY_ID to your external MinIO access key}
+      MINIO_SECRET_ACCESS_KEY: ${MINIO_SECRET_ACCESS_KEY:?Set MINIO_SECRET_ACCESS_KEY to your external MinIO secret key}
+      MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
     command: milvus run standalone
     ports:
       - "${MILVUS_PORT:-19530}:19530"
@@ -107,7 +85,6 @@ services:
 volumes:
   postgres_data:
   etcd_data:
-  minio_data:
   milvus_data:
   attu-data:
 
