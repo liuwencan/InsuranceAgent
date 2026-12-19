@@ -9,6 +9,11 @@ from app.core.logging import configure_logging, get_logger
 from app.modules.chat_thread.exceptions import ChatThreadNotFoundError
 from app.modules.product.router import router as product_router
 from app.modules.chat_thread.router import router as chat_thread_router
+import sys
+from app.infra.checkpointer import (
+    close_checkpointer,
+    init_checkpointer,
+)
 import uvicorn
 
 # ============== 初始化日志系统 ==============
@@ -24,10 +29,16 @@ async def lifespan(app: FastAPI):
     logger.info(f"【{settings.app.name}】应用启动中...")
     from app.infra.database import check_database, close_database
     try:
+        # 1.检查业务数据库连接
         await check_database()
+        # 2.初始化Checkpointer
+        checkpointer = await init_checkpointer()
         yield
     finally:
         logger.info("应用关闭中... ")
+        # 3.关闭Checkpointer连接池
+        await close_checkpointer()
+        # 4.关闭SQLAlchemy连接池
         await close_database()
 
 app = FastAPI(
@@ -66,5 +77,6 @@ if __name__ == "__main__":
         "app.main:app",
         host=settings.app.host,
         port=settings.app.port,
-        reload=True
+        reload=False,
+        loop= "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto",
     )
