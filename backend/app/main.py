@@ -83,6 +83,6 @@ if __name__ == "__main__":
         "app.main:app",
         host=settings.app.host,
         port=settings.app.port,
-        reload=False,
+        reload=True,
         loop= "asyncio:SelectorEventLoop" if sys.platform == "win32" else "auto",
     )
