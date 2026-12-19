@@ -1,16 +1,23 @@
 from uuid import UUID
 
+from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy.ext.asyncio import AsyncSession
-
+from langchain_core.messages import AIMessage, HumanMessage
+from app.modules.chat_thread.schemas import (
+    ChatHistoryResponse,
+    ChatMessageResponse,
+)
+from uuid import UUID
 from .exceptions import ChatThreadNotFoundError
 from .repository import ChatThreadRepository
 from .models import ChatThread
 
 class ChatThreadService:
 
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession, agent: CompiledStateGraph,):
         self.session = session
         self.repository = ChatThreadRepository(session)
+        self.agent = agent
 
     # 创建会话
     async def add(self, user_id: int , title: str):
@@ -58,11 +65,55 @@ class ChatThreadService:
             user_id: int,
     ) -> None:
         async with self.session.begin():
+            # 1.校验会话归属
             thread = await self.repository.find_owned(thread_id, user_id)
-
             # 如果查不到会话
             if thread is None:
                 # 利用raise主动抛出一个异常, 等价于Java里面的throw new Exception()
                 raise ChatThreadNotFoundError
 
+            # 2.删除Checkpointer中的会话状态
+            await self.agent.checkpointer.adelete_thread(str(thread_id))
+
+            # 3.删除会话元数据
             await self.repository.delete(thread)
+
+    """
+    获取指定会话历史
+    """
+    async def get_history(
+            self,
+            thread_id: UUID,
+            user_id: int,
+    ) -> ChatHistoryResponse:
+        # 1.校验会话归属
+        thread = await self.repository.find_owned(thread_id, user_id)
+        if thread is None:
+            raise ChatThreadNotFoundError
+
+        # 2.读取Agent最新状态
+        config = {"configurable": {"thread_id": str(thread_id)}}
+        snapshot = await self.agent.aget_state(config)
+
+        # 3.只保留用户消息和AI消息
+        messages = []
+        for message in snapshot.values.get("messages", []):
+            if isinstance(message, HumanMessage):
+                role = "user"
+            elif isinstance(message, AIMessage):
+                role = "assistant"
+            else:
+                continue
+
+            if message.text:
+                messages.append(
+                    ChatMessageResponse(
+                        role=role,
+                        content=message.text,
+                    )
+                )
+
+        return ChatHistoryResponse(
+            thread_id=thread_id,
+            messages=messages,
+        )
