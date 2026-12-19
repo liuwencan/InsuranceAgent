@@ -9,6 +9,7 @@ from app.core.logging import configure_logging, get_logger
 from app.modules.chat_thread.exceptions import ChatThreadNotFoundError
 from app.modules.product.router import router as product_router
 from app.modules.chat_thread.router import router as chat_thread_router
+from app.modules.chat.router import router as chat_router
 import sys
 from app.infra.checkpointer import (
     close_checkpointer,
@@ -55,6 +56,7 @@ app = FastAPI(
 # ============== 挂载路由到fastApi实例下 ==============
 app.include_router(product_router)
 app.include_router(chat_thread_router)
+app.include_router(chat_router)
 
 @app.get("/health", summary="健康检测接口")
 async def health_check() -> dict[str, str]:
