@@ -14,6 +14,17 @@ class EnvSettings(BaseSettings):
         extra="ignore",  # settings中未定义的字段被忽略
     )
 
+class RAGSettings(EnvSettings):
+    """RAG相关配置"""
+    mineru_token: str = Field(alias="MINERU_TOKEN")
+    milvus_host: str = Field(alias="MILVUS_HOST", default="127.0.0.1")
+    milvus_port: int = Field(alias="MILVUS_PORT", default=19530)
+
+    @computed_field
+    @property
+    def milvus_url(self) -> str:
+        return f"http://{self.milvus_host}:{self.milvus_port}"
+
 class AppSettings(EnvSettings):
     """应用相关设置"""
     name: str = Field(alias="APP_NAME")
@@ -67,6 +78,8 @@ class Settings(BaseSettings):
     db: DatabaseSettings = Field(default_factory=DatabaseSettings)
     llm: LLMSettings = Field(default_factory=LLMSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
+    rag: RAGSettings = Field(default_factory=RAGSettings)
+
 
 # 项目启动直接初始化
 settings = Settings()
