@@ -2,8 +2,12 @@ from decimal import Decimal
 
 from langchain.tools import tool
 from fastapi.encoders import jsonable_encoder
+from langgraph.prebuilt import ToolRuntime
 
+from app.agents.schemas import InsuranceAgentContext
 from app.infra.database import AsyncSessionFactory
+from app.modules.insurance_plans.schemas import InsurancePlanCreate
+from app.modules.insurance_plans.service import InsurancePlanService
 from app.modules.product.models import Product
 from app.modules.product.service import ProductService
 
@@ -33,3 +37,28 @@ async def query_candidate_products(
         )
         # 3.返回给AI，最好把Product处理成json返回
         return jsonable_encoder(products)
+
+
+# runtime 是 LangChain 自动注入的 ToolRuntime，
+# 不会出现在大模型看到的工具参数中。工具通过 runtime.context.user_id 取得后端传入的当前用户 ID。
+@tool
+async def save_insurance_plan(
+    plan: InsurancePlanCreate,
+    runtime: ToolRuntime[InsuranceAgentContext],
+) -> dict[str, str]:
+    """
+    保存当前用户的保险推荐方案。
+    当你查询完候选产品后，根据用户画像、候选产品生成保险组合方案，保存到数据库
+    """
+
+    async with AsyncSessionFactory() as session:
+        service = InsurancePlanService(session)
+        plan_id = await service.create_plan(
+            user_id=runtime.context.user_id,
+            data=plan,
+        )
+
+    return {
+        "plan_id": str(plan_id),
+        "message": "保险方案保存成功",
+    }
