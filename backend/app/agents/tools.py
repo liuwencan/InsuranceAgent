@@ -10,6 +10,9 @@ from app.modules.insurance_plans.schemas import InsurancePlanCreate
 from app.modules.insurance_plans.service import InsurancePlanService
 from app.modules.product.models import Product
 from app.modules.product.service import ProductService
+from app.core.logging import get_logger
+logger = get_logger(__name__)
+
 
 @tool
 async def query_candidate_products(
@@ -62,3 +65,35 @@ async def save_insurance_plan(
         "plan_id": str(plan_id),
         "message": "保险方案保存成功",
     }
+
+
+@tool
+async def query_product_clause(
+        query: str,
+        k: int,
+        product_id: int,
+) -> str:
+    """
+    查询指定保险产品的条款内容。
+
+    Args:
+        query: 需要从保险条款中查询的问题。
+        product_id: 保险产品ID。
+    """
+    from app.rag import retriever
+
+    logger.info("触发RAG工具")
+    chunks = await retriever.retrieve(query, k, product_id)
+    if not chunks:
+        logger.info("没有查询到相关保险条款")
+        return "没有查询到相关保险条款。"
+
+    answer = "\n\n".join(
+        f"章节：{' > '.join(chunk.section_path)}\n"
+        f"内容：{chunk.content}"
+        for chunk in chunks
+    )
+
+    logger.info(f"召回的具体内容为: {answer}")
+
+    return answer
