@@ -17,7 +17,7 @@ from app.infra.checkpointer import (
 )
 import uvicorn
 from agents.insurance_advisor import init_insurance_agent
-
+from app.agents.orchestrator import init_insurance_orchestrator
 
 # ============== 初始化日志系统 ==============
 configure_logging(settings.logging.level)
@@ -38,7 +38,8 @@ async def lifespan(app: FastAPI):
         # 2.初始化Checkpointer
         checkpointer = await init_checkpointer()
         # 3.初始化保险顾问Agent
-        app.state.agent = init_insurance_agent(checkpointer)
+        # app.state.agent = init_insurance_agent(checkpointer) # 基于LangChain
+        app.state.agent = init_insurance_orchestrator(checkpointer) # 基于LangGraph
         yield
     finally:
         logger.info("应用关闭中... ")
