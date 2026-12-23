@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.common.models import Base, CreateAtMixin, UpdateAtMixin
-from app.modules.user.models import User
+from app.modules.auth.models import Users
 
 
 class InsurancePlan(Base, CreateAtMixin, UpdateAtMixin):
@@ -24,7 +24,7 @@ class InsurancePlan(Base, CreateAtMixin, UpdateAtMixin):
         BigInteger,
         ForeignKey("users.id"),
     )
-    user: Mapped[User] = relationship()
+    user: Mapped[Users] = relationship()
     plan_name: Mapped[str] = mapped_column(String(120))
     summary: Mapped[str | None] = mapped_column(Text)
     insured_profile: Mapped[dict[str, Any]] = mapped_column(
